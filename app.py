@@ -5,16 +5,19 @@ Scarlett 2i2 (Rode NT1) -> [Гейт -> Хай-пасс -> Эквалайзер 
 Компрессор -> Лимитер -> Гейн] -> Виртуальный микрофон (CABLE) -> Discord/OBS/игры.
 Запуск: venv\Scripts\python.exe app.py  -> http://localhost:5002
 """
-import os, time, threading, json
+import os
+import time
+import threading
+import json
 import numpy as np
 
 print("Запускаю студийный микрофон... подожди пару секунд.", flush=True)
 
-from flask import Flask, request, jsonify, send_file
-from pedalboard import (Pedalboard, NoiseGate, HighpassFilter, LowShelfFilter,
+from flask import Flask, request, jsonify, send_file  # noqa: E402  (imported after the startup message on purpose)
+from pedalboard import (Pedalboard, NoiseGate, HighpassFilter, LowShelfFilter,  # noqa: E402  (imported after the startup message on purpose)
                         PeakFilter, HighShelfFilter, Compressor, Limiter, Gain)
-from pedalboard.io import AudioStream
-import sounddevice as sd
+from pedalboard.io import AudioStream  # noqa: E402  (imported after the startup message on purpose)
+import sounddevice as sd  # noqa: E402  (imported after the startup message on purpose)
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__)
@@ -121,8 +124,10 @@ def _apply(values):
             o, a = PARAMS[k]
             setattr(o, a, float(v))
     if _stream is not None:
-        try: _stream.plugins = board       # протолкнуть изменения в живой поток
-        except Exception: pass
+        try:
+            _stream.plugins = board  # протолкнуть изменения в живой поток
+        except Exception:
+            pass
 
 # ── Аудио-поток (Pedalboard AudioStream) ──────────────────────────────────────
 _stream = None
@@ -131,8 +136,8 @@ _thread = None
 _status = {"running": False, "error": "", "input": "", "output": ""}
 
 # DSP-движок (двухпоточный) — включается, когда шумодав > 0
-import soxr
-from denoise import SpectralDenoiser
+import soxr  # noqa: E402  (after the code that precedes it)
+from denoise import SpectralDenoiser  # noqa: E402
 _denoise = SpectralDenoiser(hop=512)
 _buf = {"d": np.zeros(0, dtype=np.float32)}   # накопитель обработанных на 48к
 _ring_lock = threading.Lock()
@@ -201,7 +206,8 @@ def _start_dsp(in_name, out_name):
     in_idx = _find_sd_input(in_name)
     out_idx = _find_sd_output(out_name)
     if in_idx is None or out_idx is None:
-        _status.update({"running": False, "error": "нет устройства для шумодава"}); return
+        _status.update({"running": False, "error": "нет устройства для шумодава"})
+        return
     sr_in = int(sd.query_devices(in_idx)['default_samplerate'])
     sr_out = int(sd.query_devices(out_idx)['default_samplerate'])
     in_ch = int(sd.query_devices(in_idx)['max_input_channels'])   # WASAPI требует точное число каналов
@@ -214,7 +220,8 @@ def _start_dsp(in_name, out_name):
     def in_cb(indata, frames, tinfo, status):
         x = indata[:, 0].astype(np.float32).copy()
         pk = float(np.abs(x).max()) if x.size else 0.0
-        _level["peak"] = 20.0 * np.log10(pk + 1e-9); _level["ok"] = True
+        _level["peak"] = 20.0 * np.log10(pk + 1e-9)
+        _level["ok"] = True
         if resampler is not None:
             x = resampler.resample_chunk(x)
         if x.size:
@@ -224,7 +231,8 @@ def _start_dsp(in_name, out_name):
     def out_cb(outdata, frames, tinfo, status):
         with _ring_lock:
             if _buf["d"].shape[0] >= frames:
-                x = _buf["d"][:frames]; _buf["d"] = _buf["d"][frames:]
+                x = _buf["d"][:frames]
+                _buf["d"] = _buf["d"][frames:]
             else:
                 x = None
         if x is None:
@@ -235,7 +243,10 @@ def _start_dsp(in_name, out_name):
         except Exception:
             pass
         if y.shape[0] != frames:
-            z = np.zeros(frames, dtype=np.float32); n = min(frames, y.shape[0]); z[:n] = y[:n]; y = z
+            z = np.zeros(frames, dtype=np.float32)
+            n = min(frames, y.shape[0])
+            z[:n] = y[:n]
+            y = z
         outdata[:] = np.repeat(y.reshape(-1, 1), outdata.shape[1], axis=1)
 
     try:
@@ -243,7 +254,8 @@ def _start_dsp(in_name, out_name):
                                     blocksize=in_block, dtype='float32', callback=in_cb)
         _out_stream = sd.OutputStream(device=out_idx, channels=2, samplerate=sr_out,
                                       blocksize=512, dtype='float32', callback=out_cb)
-        _in_stream.start(); _out_stream.start()
+        _in_stream.start()
+        _out_stream.start()
         _dsp["on"] = True
         _status.update({"running": True, "error": "", "input": in_name, "output": out_name})
     except Exception as e:
@@ -254,10 +266,13 @@ def _stop_dsp():
     global _in_stream, _out_stream
     for s in (_in_stream, _out_stream):
         try:
-            if s: s.stop(); s.close()
+            if s:
+                s.stop()
+                s.close()
         except Exception:
             pass
-    _in_stream = None; _out_stream = None
+    _in_stream = None
+    _out_stream = None
     _dsp["on"] = False
     if not _keep:
         _status["running"] = False
@@ -267,7 +282,8 @@ def _start(in_name, out_name):
     _stop()
     _denoise.strength = 0.0
     _start_stream(in_name, out_name)
-    _stop_meter(); _start_meter(in_name)
+    _stop_meter()
+    _start_meter(in_name)
 
 def _stop():
     _stop_stream()
@@ -287,7 +303,8 @@ def _start_meter(in_name):
         idx = None
         for i, d in enumerate(sd.query_devices()):
             if d["max_input_channels"] > 0 and in_name[:20].lower() in d["name"].lower():
-                idx = i; break
+                idx = i
+                break
         if idx is None:
             return
         sr = int(sd.query_devices(idx)["default_samplerate"])
@@ -304,8 +321,11 @@ def _start_meter(in_name):
 def _stop_meter():
     global _meter_stream
     if _meter_stream is not None:
-        try: _meter_stream.stop(); _meter_stream.close()
-        except Exception: pass
+        try:
+            _meter_stream.stop()
+            _meter_stream.close()
+        except Exception:
+            pass
         _meter_stream = None
     _level.update({"peak": -90.0, "ok": False})
 
@@ -344,10 +364,12 @@ def _analyze_and_apply(y, sr):
         return {"ok": False, "error": "Не услышал голос — говори обычным голосом ближе к микрофону."}
     thr = noise_db + (speech_db - noise_db) * 0.5
     freqs = np.fft.rfftfreq(N, 1.0 / sr)
-    psd = np.zeros(len(freqs)); cnt = 0
+    psd = np.zeros(len(freqs))
+    cnt = 0
     for f, db in zip(frames, rms_db):
         if db > thr:
-            psd += np.abs(np.fft.rfft(f * win))**2; cnt += 1
+            psd += np.abs(np.fft.rfft(f * win))**2
+            cnt += 1
     if cnt < 3:
         return {"ok": False, "error": "Мало речи — попробуй ещё раз."}
     psd /= cnt
@@ -368,7 +390,8 @@ def _analyze_and_apply(y, sr):
                   pres_freq=4500.0, pres_gain=round(pres_gain, 1), air_gain=round(air_gain, 1),
                   deess_gain=round(deess_gain, 1), comp_threshold=round(comp_threshold, 1),
                   comp_ratio=3.0, out_gain=round(out_gain, 1))
-    _apply(params); save_config()
+    _apply(params)
+    save_config()
     ex = [f"Фон {noise_db:.0f} dB → шумодав {gate_threshold:.0f} dB.",
           f"Голос {speech_db:.0f} dB → громкость {out_gain:+.0f} dB, компрессор {comp_threshold:.0f} dB.",
           (f"Убрал густоту {mud_gain:+.1f} dB @300Гц." if mud_gain < -0.4 else "Низ в норме."),
@@ -393,8 +416,10 @@ def _calibrate(seconds=12):
             mono = rec[:, 0]        # 1-й вход = твой NT1
             break
         except Exception as e:
-            err = e; continue
-    if was: _start_meter(_sel.get("input"))
+            err = e
+            continue
+    if was:
+        _start_meter(_sel.get("input"))
     if mono is None:
         return {"ok": False, "error": f"Запись не удалась: {err}"}
     return _analyze_and_apply(mono, sr)
@@ -467,7 +492,8 @@ def start():
 
 @app.route("/stop", methods=["POST"])
 def stop():
-    _stop(); save_config()
+    _stop()
+    save_config()
     return jsonify({"ok": True, "status": _status})
 
 if __name__ == "__main__":
@@ -477,7 +503,8 @@ if __name__ == "__main__":
         for _ in range(120):
             try:
                 urllib.request.urlopen("http://localhost:5002/", timeout=1)
-                webbrowser.open("http://localhost:5002"); return
+                webbrowser.open("http://localhost:5002")
+                return
             except Exception:
                 time.sleep(0.5)
     threading.Thread(target=_open, daemon=True).start()

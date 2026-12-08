@@ -20,7 +20,9 @@ class SpectralDenoiser:
         self.floor = 0.06                                     # мин. усиление (~-24 дБ), чтобы не «булькало»
 
     def reset(self):
-        self.prev_in[:] = 0; self.prev_out[:] = 0; self.noise = None
+        self.prev_in[:] = 0
+        self.prev_out[:] = 0
+        self.noise = None
 
     def process(self, block):
         """block: моно float32 длиной hop. Возвращает обработанный блок той же длины
@@ -28,7 +30,9 @@ class SpectralDenoiser:
         block = np.asarray(block, dtype=np.float32).reshape(-1)
         if block.shape[0] != self.hop:                        # подстраховка по длине
             b = np.zeros(self.hop, dtype=np.float32)
-            n = min(self.hop, block.shape[0]); b[:n] = block[:n]; block = b
+            n = min(self.hop, block.shape[0])
+            b[:n] = block[:n]
+            block = b
 
         s = float(self.strength)
         if s <= 0.001:

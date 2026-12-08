@@ -4,7 +4,9 @@ r"""
 от браузера. Запуск без чёрного окна: venv\Scripts\pythonw.exe tray.py
 Меню: включить/выключить, открыть панель, выход.
 """
-import threading, time, webbrowser
+import threading
+import time
+import webbrowser
 from PIL import Image, ImageDraw
 import pystray
 import app  # наш Flask-модуль (app.py)
@@ -35,20 +37,24 @@ def _open(icon, item):
 
 def _toggle(icon, item):
     if app._status.get("running"):
-        app._stop(); app._stop_meter()
+        app._stop()
+        app._stop_meter()
     else:
         app.autostart_from_config(force_start=True)
-    app.save_config(); _refresh()
+    app.save_config()
+    _refresh()
 
 def _preset(name):
     def f(icon, item):
         if name in app.PRESETS:
-            app._apply(app.PRESETS[name]); app.save_config()
+            app._apply(app.PRESETS[name])
+            app.save_config()
     return f
 
 def _quit(icon, item):
     try:
-        app._stop(); app._stop_meter()
+        app._stop()
+        app._stop_meter()
     except Exception:
         pass
     icon.stop()
@@ -79,7 +85,8 @@ if __name__ == "__main__":
     import urllib.request
     for _ in range(60):
         try:
-            urllib.request.urlopen(f"http://localhost:{PORT}/", timeout=1); break
+            urllib.request.urlopen(f"http://localhost:{PORT}/", timeout=1)
+            break
         except Exception:
             time.sleep(0.5)
     app.autostart_from_config(force_start=True)   # сразу включаем обработку из сохранённых настроек

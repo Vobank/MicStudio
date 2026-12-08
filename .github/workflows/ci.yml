@@ -19,7 +19,7 @@ jobs:
           ruff check .
       - name: Byte-compile all sources
         run: python -m compileall -q .
-      - name: "Tests (denoise only, no audio devices needed)"
+      - name: "Tests (denoise and the local-page guard, no audio devices needed)"
         run: |
-          pip install pytest numpy
+          pip install pytest numpy flask
           python -m pytest tests -q

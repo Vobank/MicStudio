@@ -21,6 +21,9 @@ import sounddevice as sd  # noqa: E402  (imported after the startup message on p
 
 BASE = os.path.dirname(os.path.abspath(__file__))
 app = Flask(__name__)
+import localguard  # noqa: E402  (refuses other web sites: CSRF and DNS rebinding)
+
+localguard.install(app)
 
 # ── Цепочка обработки (все блоки — проф-DSP из Pedalboard) ─────────────────────
 gate    = NoiseGate(threshold_db=-45, ratio=4, attack_ms=1, release_ms=120)
